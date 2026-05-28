@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>感染性疾病药学会诊结局预测计算器 | MDR Consultation Outcome Nomogram</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft YaHei", sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.container { background: #fff; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-width: 520px; width: 100%; overflow: hidden; }
+.header { background: linear-gradient(135deg, #1a237e 0%, #283593 100%); color: #fff; padding: 28px 24px; text-align: center; }
+.header h1 { font-size: 1.4em; margin-bottom: 6px; }
+.header .subtitle { font-size: 0.85em; opacity: 0.85; }
+.lang-switch { position: absolute; top: 20px; right: 24px; display: flex; gap: 6px; }
+.lang-switch button { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); color: #fff; padding: 4px 12px; border-radius: 20px; cursor: pointer; font-size: 0.8em; transition: 0.2s; }
+.lang-switch button.active { background: rgba(255,255,255,0.35); border-color: rgba(255,255,255,0.6); }
+.body { padding: 24px; }
+.input-group { margin-bottom: 18px; }
+.input-group label { display: block; font-weight: 600; font-size: 0.92em; margin-bottom: 5px; color: #333; }
+.input-group .range-hint { font-size: 0.75em; color: #999; margin-bottom: 4px; }
+.input-group input[type=range] { width: 100%; height: 6px; -webkit-appearance: none; background: #e0e0e0; border-radius: 3px; outline: none; }
+.input-group input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; background: #3949ab; border-radius: 50%; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+.input-group .value-display { display: inline-block; background: #e8eaf6; color: #3949ab; font-weight: 700; padding: 2px 10px; border-radius: 12px; font-size: 0.9em; margin-left: 8px; }
+.radio-group { display: flex; gap: 12px; }
+.radio-group label { font-weight: 400; cursor: pointer; padding: 8px 16px; border: 2px solid #e0e0e0; border-radius: 10px; transition: 0.2s; flex: 1; text-align: center; }
+.radio-group input { display: none; }
+.radio-group input:checked + span { color: #3949ab; font-weight: 700; }
+.radio-group label:has(input:checked) { border-color: #3949ab; background: #e8eaf6; }
+.calculate-btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #3949ab 0%, #5c6bc0 100%); color: #fff; border: none; border-radius: 12px; font-size: 1.1em; font-weight: 700; cursor: pointer; transition: 0.2s; margin-top: 8px; }
+.calculate-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(57,73,171,0.4); }
+.result { margin-top: 20px; padding: 20px; border-radius: 12px; text-align: center; display: none; }
+.result.show { display: block; }
+.result.low { background: #e8f5e9; border: 2px solid #4caf50; }
+.result.medium { background: #fff3e0; border: 2px solid #ff9800; }
+.result.high { background: #fce4ec; border: 2px solid #e53935; }
+.result .risk-label { font-size: 1.5em; font-weight: 700; margin-bottom: 6px; }
+.result .risk-prob { font-size: 2.2em; font-weight: 800; }
+.result .risk-detail { font-size: 0.85em; color: #666; margin-top: 8px; }
+.footer { background: #f5f5f5; padding: 16px 24px; text-align: center; font-size: 0.78em; color: #999; }
+.footer span { display: block; }
+
+/* Mobile */
+@media (max-width: 480px) {
+  .header h1 { font-size: 1.15em; }
+  .body { padding: 16px; }
+  .header { padding: 20px 16px; }
+}
+
+/* Tooltip */
+.auc-badge { display: inline-block; background: #e8eaf6; color: #3949ab; padding: 3px 10px; border-radius: 20px; font-size: 0.8em; font-weight: 600; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1 class="zh">感染性疾病药学会诊结局预测计算器</h1>
+    <h1 class="en" style="display:none">Infectious Disease Pharmacy Consultation Outcome Predictor</h1>
+    <p class="subtitle zh">Nomogram-Based Risk Calculator</p>
+    <p class="subtitle en" style="display:none">Nomogram-Based Risk Calculator</p>
+    <span class="auc-badge">Bootstrap-Corrected AUC = 0.880 (95% CI: 0.868–0.888)</span>
+    <div style="margin-top:10px">
+      <button class="zh-btn active" onclick="setLang('zh')">中文</button>
+      <button class="en-btn" onclick="setLang('en')" style="background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:4px 12px;border-radius:20px;cursor:pointer;font-size:0.8em;margin-left:6px">English</button>
+    </div>
+  </div>
+
+  <div class="body">
+
+    <!-- Comorbidity count -->
+    <div class="input-group">
+      <label class="zh">基础疾病数目</label>
+      <label class="en" style="display:none">Comorbidity Count</label>
+      <div class="range-hint zh">范围: 0–6</div>
+      <div class="range-hint en" style="display:none">Range: 0–6</div>
+      <div style="display:flex;align-items:center">
+        <input type="range" id="comorbidity" min="0" max="6" value="1" step="1" oninput="updateVal(this,'comorbidity_val')">
+        <span class="value-display" id="comorbidity_val">1</span>
+      </div>
+    </div>
+
+    <!-- Infection site count -->
+    <div class="input-group">
+      <label class="zh">感染部位数</label>
+      <label class="en" style="display:none">Infection Site Count</label>
+      <div class="range-hint zh">范围: 1–3</div>
+      <div class="range-hint en" style="display:none">Range: 1–3</div>
+      <div style="display:flex;align-items:center">
+        <input type="range" id="infection" min="1" max="3" value="1" step="1" oninput="updateVal(this,'infection_val')">
+        <span class="value-display" id="infection_val">1</span>
+      </div>
+    </div>
+
+    <!-- Temperature -->
+    <div class="input-group">
+      <label class="zh">体温 (°C)</label>
+      <label class="en" style="display:none">Body Temperature (°C)</label>
+      <div class="range-hint zh">范围: 36.0–40.2</div>
+      <div class="range-hint en" style="display:none">Range: 36.0–40.2</div>
+      <div style="display:flex;align-items:center">
+        <input type="range" id="temp" min="36" max="40.2" value="37.5" step="0.1" oninput="updateVal(this,'temp_val')">
+        <span class="value-display" id="temp_val">37.5</span>
+      </div>
+    </div>
+
+    <!-- Pathogen count -->
+    <div class="input-group">
+      <label class="zh">致病菌数</label>
+      <label class="en" style="display:none">Pathogen Count</label>
+      <div class="range-hint zh">范围: 1–3</div>
+      <div class="range-hint en" style="display:none">Range: 1–3</div>
+      <div style="display:flex;align-items:center">
+        <input type="range" id="pathogen" min="1" max="3" value="1" step="1" oninput="updateVal(this,'pathogen_val')">
+        <span class="value-display" id="pathogen_val">1</span>
+      </div>
+    </div>
+
+    <!-- Drug resistance -->
+    <div class="input-group">
+      <label class="zh">病原菌耐药性</label>
+      <label class="en" style="display:none">Drug Resistance</label>
+      <div class="radio-group">
+        <label><input type="radio" name="resistance" value="0" checked onchange="calculate()"><span class="zh">敏感菌</span><span class="en" style="display:none">Sensitive</span></label>
+        <label><input type="radio" name="resistance" value="1" onchange="calculate()"><span class="zh">耐药菌</span><span class="en" style="display:none">Resistant</span></label>
+      </div>
+    </div>
+
+    <button class="calculate-btn" onclick="calculate()">
+      <span class="zh">🩺 计算预测概率</span>
+      <span class="en" style="display:none">🩺 Calculate Risk</span>
+    </button>
+
+    <div class="result" id="result">
+      <div class="risk-label zh" id="risk_label">低风险</div>
+      <div class="risk-label en" style="display:none" id="risk_label_en">Low Risk</div>
+      <div class="risk-prob" id="risk_prob">—</div>
+      <div class="risk-detail zh" id="risk_detail"></div>
+      <div class="risk-detail en" style="display:none" id="risk_detail_en"></div>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    <span class="zh">基于 326 例 感染性疾病药学会诊患者构建 · 内部验证 (Bootstrap, 1000次)</span>
+    <span class="en" style="display:none">Developed from 326 infectious disease pharmacy consultations · Internally validated (Bootstrap, 1000 iterations)</span>
+    <span class="zh">本工具仅供临床参考，不替代专业医疗判断</span>
+    <span class="en" style="display:none">For clinical reference only; does not replace professional medical judgment</span>
+  </div>
+</div>
+
+<script>
+let currentLang = 'zh';
+
+function setLang(lang) {
+  currentLang = lang;
+  document.querySelectorAll('.zh,.en').forEach(el => {
+    if (lang === 'zh') { el.style.display = el.classList.contains('zh') ? '' : 'none'; }
+    else { el.style.display = el.classList.contains('en') ? '' : 'none'; }
+  });
+  document.querySelectorAll('.zh-btn,.en-btn').forEach(b => {
+    if ((lang === 'zh' && b.classList.contains('zh-btn')) || (lang === 'en' && b.classList.contains('en-btn'))) {
+      b.style.background = 'rgba(255,255,255,0.35)'; b.style.borderColor = 'rgba(255,255,255,0.6)';
+    } else {
+      b.style.background = 'rgba(255,255,255,0.18)'; b.style.borderColor = 'rgba(255,255,255,0.3)';
+    }
+  });
+  if (document.getElementById('result').classList.contains('show')) calculate();
+}
+
+function updateVal(slider, displayId) {
+  document.getElementById(displayId).textContent = parseFloat(slider.value);
+  calculate();
+}
+
+function calculate() {
+  const comorbidity = parseInt(document.getElementById('comorbidity').value);
+  const infection = parseInt(document.getElementById('infection').value);
+  const temp = parseFloat(document.getElementById('temp').value);
+  const pathogen = parseInt(document.getElementById('pathogen').value);
+  const resistance = parseInt(document.querySelector('input[name="resistance"]:checked').value);
+
+  // Model: linear predictor
+  const lp = -38.50 + 0.711 * comorbidity + 2.012 * infection + 0.835 * temp + 1.369 * pathogen + 0.612 * resistance;
+
+  // Predicted probability
+  const prob = 1 / (1 + Math.exp(-lp));
+  const probPct = (prob * 100).toFixed(1);
+
+  const resultDiv = document.getElementById('result');
+  resultDiv.classList.add('show');
+
+  // Risk category
+  let category_zh, category_en, colorClass;
+  if (prob < 0.20) {
+    category_zh = '低风险'; category_en = 'Low Risk'; colorClass = 'low';
+  } else if (prob < 0.50) {
+    category_zh = '中等风险'; category_en = 'Moderate Risk'; colorClass = 'medium';
+  } else {
+    category_zh = '高风险'; category_en = 'High Risk'; colorClass = 'high';
+  }
+
+  resultDiv.className = 'result show ' + colorClass;
+
+  document.getElementById('risk_label').textContent = category_zh;
+  document.getElementById('risk_label_en').textContent = category_en;
+  document.getElementById('risk_prob').textContent = probPct + '%';
+
+  // Detail
+  const orTable = {
+    comorbidity: 'OR=2.04 (1.54–2.75)',
+    infection: 'OR=7.48 (3.64–16.67)',
+    temp: 'OR=2.30 (1.62–3.38)',
+    pathogen: 'OR=3.93 (1.77–9.84)',
+    resistance: 'OR=1.85 (0.90–3.74)'
+  };
+
+  const inputs = [
+    { zh: '基础疾病数目', en: 'Comorbidity count', val: comorbidity, or: orTable.comorbidity },
+    { zh: '感染部位数', en: 'Infection site count', val: infection, or: orTable.infection },
+    { zh: '体温', en: 'Temperature', val: temp + '°C', or: orTable.temp },
+    { zh: '致病菌数', en: 'Pathogen count', val: pathogen, or: orTable.pathogen },
+    { zh: '耐药性', en: 'Drug resistance', val: resistance === 0 ? (currentLang === 'zh' ? '敏感' : 'Sensitive') : (currentLang === 'zh' ? '耐药' : 'Resistant'), or: orTable.resistance }
+  ];
+
+  document.getElementById('risk_detail').innerHTML = inputs.map(i => i.zh + ': ' + i.val + ' (' + i.or + ')').join('<br>');
+  document.getElementById('risk_detail_en').innerHTML = inputs.map(i => i.en + ': ' + i.val + ' (' + i.or + ')').join('<br>');
+}
+
+// Initial calculation
+calculate();
+</script>
+</body>
+</html>
